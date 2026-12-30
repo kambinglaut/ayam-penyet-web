@@ -1,0 +1,6 @@
+{
+  "name": "AYAM PENYET 88 Smart Business Management",
+  "description": "Modern Indonesian restaurant ordering, reservation, floor-plan, inventory, automated bookkeeping, and AI business management platform for AYAM PENYET 88.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

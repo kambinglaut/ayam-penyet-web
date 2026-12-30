@@ -1,0 +1,300 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == '541251284@student.smktelkom-pwt.sch.id'
+      );
+    }
+
+    // Validation Blueprints
+    function isValidProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['CUSTOMER', 'ADMIN']
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 300));
+    }
+
+    function isValidMenuCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80
+        && data.sortOrder is number;
+    }
+
+    function isValidMenuItem(data) {
+      return data.categoryId is string && data.categoryId.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.price is number && data.price >= 0
+        && data.available is bool;
+    }
+
+    function isValidOrder(data) {
+      return data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 40
+        && data.customerId is string && data.customerId.size() <= 128
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.orderType in ['DINE_IN', 'TAKEAWAY']
+        && data.status in ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED']
+        && data.subtotal is number && data.subtotal >= 0
+        && data.taxAmount is number && data.taxAmount >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.paymentStatus in ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED', 'REFUNDED'];
+    }
+
+    function isValidReservation(data) {
+      return data.reservationCode is string && data.reservationCode.size() >= 3 && data.reservationCode.size() <= 40
+        && data.customerId is string && data.customerId.size() <= 128
+        && data.tableId is string && data.tableId.size() <= 64
+        && data.date is string && data.date.size() <= 20
+        && data.timeSlot is string && data.timeSlot.size() <= 20
+        && data.guests is number && data.guests >= 1 && data.guests <= 30
+        && data.depositAmount is number && data.depositAmount >= 0
+        && data.depositStatus in ['UNPAID', 'PENDING_VERIFICATION', 'VERIFIED', 'REJECTED']
+        && data.status in ['PENDING', 'CONFIRMED', 'SEATED', 'COMPLETED', 'REJECTED', 'CANCELLED'];
+    }
+
+    function isValidTable(data) {
+      return data.label is string && data.label.size() >= 1 && data.label.size() <= 40
+        && data.zone in ['Main Hall', 'Window', 'Family Booth', 'Terrace']
+        && data.capacity is number && data.capacity >= 1 && data.capacity <= 24
+        && data.shape in ['rect', 'round']
+        && data.x is number && data.y is number && data.width is number && data.height is number
+        && data.status in ['available', 'reserved', 'occupied', 'unavailable'];
+    }
+
+    function isValidIngredient(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && data.quantity is number
+        && data.minThreshold is number && data.minThreshold >= 0
+        && data.unitCost is number && data.unitCost >= 0;
+    }
+
+    function isValidBookkeeping(data) {
+      return data.dedupeKey is string && data.dedupeKey.size() >= 3 && data.dedupeKey.size() <= 120
+        && data.entryType in ['REVENUE', 'COGS_PURCHASE', 'WASTE_LOSS', 'OPERATING_EXPENSE']
+        && data.description is string && data.description.size() <= 300
+        && data.amount is number && data.amount >= 0
+        && data.dataClass in ['VERIFIED', 'ESTIMATED', 'INCOMPLETE']
+        && data.date is string && data.date.size() <= 20;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorId is string && data.actorId.size() <= 128
+        && data.actorRole in ['ADMIN', 'CUSTOMER', 'SYSTEM', 'AI_AGENT']
+        && data.action is string && data.action.size() <= 80
+        && data.entityType is string && data.entityType.size() <= 60
+        && data.summary is string && data.summary.size() <= 500;
+    }
+
+    // Profiles (PII Isolated, Self-assigned role blocked)
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId)
+        && isValidProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'CUSTOMER';
+      allow update: if isValidId(userId) && isVerified() && isValidProfile(incoming()) && (
+        (isOwner(userId) && incoming().uid == existing().uid && incoming().role == existing().role
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'address', 'updatedAt']))
+        || isAdmin()
+      );
+      allow delete: if false;
+    }
+
+    // Trusted Admin Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin() && isValidId(userId);
+    }
+
+    // Public Catalog
+    match /menu_categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create, update: if isValidId(categoryId) && isAdmin() && isValidMenuCategory(incoming());
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /menu_items/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update: if isValidId(itemId) && isAdmin() && isValidMenuItem(incoming());
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // Orders & Line Items
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId) && isVerified() && isValidOrder(incoming())
+        && incoming().customerId == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().paymentStatus in ['UNPAID', 'PENDING_VERIFICATION'];
+      allow update: if isValidId(orderId) && isVerified() && isValidOrder(incoming()) && (
+        isAdmin() || (
+          existing().customerId == request.auth.uid
+          && existing().status == 'PENDING'
+          && incoming().customerId == existing().customerId
+          && incoming().subtotal == existing().subtotal
+          && incoming().totalAmount == existing().totalAmount
+          && incoming().paymentStatus == existing().paymentStatus
+          && incoming().status == 'CANCELLED'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+
+      match /items/{itemId} {
+        allow get, list: if isSignedIn() && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isValidId(orderId) && isValidId(itemId) && isVerified()
+          && (getAfter(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid || isAdmin());
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Payments
+    match /payments/{paymentId} {
+      allow get, list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isVerified()
+        && incoming().customerId == request.auth.uid
+        && incoming().status == 'PENDING';
+      allow update: if isValidId(paymentId) && isAdmin();
+      allow delete: if false;
+    }
+
+    // Reservations
+    match /reservations/{reservationId} {
+      allow get: if isValidId(reservationId) && isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reservationId) && isVerified() && isValidReservation(incoming())
+        && incoming().customerId == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().depositStatus in ['UNPAID', 'PENDING_VERIFICATION'];
+      allow update: if isValidId(reservationId) && isVerified() && isValidReservation(incoming()) && (
+        isAdmin() || (
+          existing().customerId == request.auth.uid
+          && existing().status == 'PENDING'
+          && incoming().customerId == existing().customerId
+          && incoming().depositStatus in ['UNPAID', 'PENDING_VERIFICATION']
+          && incoming().status in ['PENDING', 'CANCELLED']
+          && incoming().diff(existing()).affectedKeys().hasOnly(['proofNote', 'depositStatus', 'status', 'updatedAt'])
+        )
+      );
+      allow delete: if false;
+    }
+
+    // Floor Plan & Tables
+    match /restaurant_tables/{tableId} {
+      allow get: if isValidId(tableId);
+      allow list: if true;
+      allow create, update: if isValidId(tableId) && isAdmin() && isValidTable(incoming());
+      allow delete: if isValidId(tableId) && isAdmin();
+    }
+
+    match /table_layouts/{layoutId} {
+      allow get: if isValidId(layoutId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(layoutId) && isAdmin();
+    }
+
+    // Admin-Only Backoffice Collections
+    match /ingredients/{ingredientId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(ingredientId) && isAdmin() && isValidIngredient(incoming());
+      allow delete: if isValidId(ingredientId) && isAdmin();
+    }
+
+    match /recipes/{recipeId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(recipeId) && isAdmin();
+    }
+
+    match /inventory_movements/{movementId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(movementId) && isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /damaged_goods/{damageId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(damageId) && isAdmin();
+      allow delete: if false;
+    }
+
+    match /expenses/{expenseId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(expenseId) && isAdmin();
+      allow delete: if false;
+    }
+
+    match /bookkeeping/{entryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(entryId) && isAdmin() && isValidBookkeeping(incoming());
+      allow update, delete: if false;
+    }
+
+    match /ai_tasks/{taskId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(taskId) && isAdmin();
+      allow delete: if false;
+    }
+
+    match /ai_approvals/{approvalId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(approvalId) && isAdmin();
+      allow delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isVerified() && isValidAuditLog(incoming())
+        && incoming().actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin();
+      allow delete: if false;
+    }
+  }
+}

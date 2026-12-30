@@ -1,0 +1,347 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "User profile record with isolated role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 300 },
+        "role": { "type": "string", "enum": ["CUSTOMER", "ADMIN"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "fullName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role assignment document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "grantedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "MenuCategory": {
+      "title": "MenuCategory",
+      "description": "Restaurant menu category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 80 },
+        "slug": { "type": "string", "maxLength": 80 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "name", "slug", "sortOrder"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Sellable Indonesian menu item with server-validated price.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "categoryId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "price": { "type": "number" },
+        "costEstimate": { "type": "number" },
+        "spiceLevel": { "type": "string", "enum": ["None", "Mild", "Medium", "Hot", "Extra Hot"] },
+        "available": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "prepMinutes": { "type": "number" }
+      },
+      "required": ["id", "categoryId", "name", "description", "price", "available"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer dine-in or takeaway order.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "orderType": { "type": "string", "enum": ["DINE_IN", "TAKEAWAY"] },
+        "tableNumber": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "PREPARING", "READY", "COMPLETED", "CANCELLED"] },
+        "subtotal": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PENDING_VERIFICATION", "VERIFIED", "REFUNDED"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "deductedInventory": { "type": "boolean" },
+        "bookkept": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "orderNumber", "customerId", "customerName", "orderType", "status", "subtotal", "taxAmount", "totalAmount", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item stored under orders/{orderId}/items subcollection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "orderId": { "type": "string", "maxLength": 64 },
+        "menuItemId": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "unitPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "lineTotal": { "type": "number" }
+      },
+      "required": ["id", "orderId", "menuItemId", "name", "unitPrice", "quantity", "lineTotal"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment verification record tied to an order or reservation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "sourceType": { "type": "string", "enum": ["ORDER", "RESERVATION"] },
+        "sourceId": { "type": "string", "maxLength": 64 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["QRIS", "BANK_TRANSFER", "CASH", "EWALLET"] },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED"] },
+        "proofUrl": { "type": "string", "maxLength": 400 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "sourceType", "sourceId", "customerId", "amount", "method", "status", "createdAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Table booking with deposit proof and conflict validation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "reservationCode": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "tableId": { "type": "string", "maxLength": 64 },
+        "tableLabel": { "type": "string", "maxLength": 40 },
+        "date": { "type": "string", "maxLength": 20 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "guests": { "type": "number" },
+        "depositAmount": { "type": "number" },
+        "depositStatus": { "type": "string", "enum": ["UNPAID", "PENDING_VERIFICATION", "VERIFIED", "REJECTED"] },
+        "proofNote": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "SEATED", "COMPLETED", "REJECTED", "CANCELLED"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "reservationCode", "customerId", "tableId", "date", "timeSlot", "guests", "depositAmount", "depositStatus", "status", "createdAt", "updatedAt"]
+    },
+    "RestaurantTable": {
+      "title": "RestaurantTable",
+      "description": "Physical table positioned in the sample/customizable floor plan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "label": { "type": "string", "maxLength": 40 },
+        "zone": { "type": "string", "enum": ["Main Hall", "Window", "Family Booth", "Terrace"] },
+        "capacity": { "type": "number" },
+        "shape": { "type": "string", "enum": ["rect", "round"] },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "reserved", "occupied", "unavailable"] }
+      },
+      "required": ["id", "label", "zone", "capacity", "shape", "x", "y", "width", "height", "status"]
+    },
+    "TableLayout": {
+      "title": "TableLayout",
+      "description": "Saved floor-plan layout metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 100 },
+        "isSample": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "name", "isSample", "updatedAt"]
+    },
+    "Ingredient": {
+      "title": "Ingredient",
+      "description": "Raw kitchen ingredient with unit cost and expiration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "unit": { "type": "string", "maxLength": 20 },
+        "quantity": { "type": "number" },
+        "minThreshold": { "type": "number" },
+        "unitCost": { "type": "number" },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "supplier": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "name", "unit", "quantity", "minThreshold", "unitCost"]
+    },
+    "Recipe": {
+      "title": "Recipe",
+      "description": "Bill of materials linking menu item to ingredient quantity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "menuItemId": { "type": "string", "maxLength": 64 },
+        "ingredientId": { "type": "string", "maxLength": 64 },
+        "quantityRequired": { "type": "number" }
+      },
+      "required": ["id", "menuItemId", "ingredientId", "quantityRequired"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Immutable stock movement audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "ingredientId": { "type": "string", "maxLength": 64 },
+        "ingredientName": { "type": "string", "maxLength": 120 },
+        "movementType": { "type": "string", "enum": ["PURCHASE", "RECIPE_USAGE", "ADJUSTMENT", "DAMAGE"] },
+        "quantityDelta": { "type": "number" },
+        "referenceId": { "type": "string", "maxLength": 80 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "actor": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ingredientId", "movementType", "quantityDelta", "createdAt"]
+    },
+    "DamagedGood": {
+      "title": "DamagedGood",
+      "description": "Recorded spoiled, damaged, or expired ingredient loss.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "ingredientId": { "type": "string", "maxLength": 64 },
+        "ingredientName": { "type": "string", "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 20 },
+        "estimatedCost": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 300 },
+        "recordedDate": { "type": "string", "maxLength": 20 },
+        "disposalStatus": { "type": "string", "enum": ["PENDING_INSPECTION", "APPROVED_DISPOSAL", "DISPOSED"] },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "ingredientId", "quantity", "estimatedCost", "reason", "recordedDate", "disposalStatus"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Operational or ingredient purchase expense record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "enum": ["INGREDIENT_PURCHASE", "UTILITIES", "WAGES", "RENT", "MARKETING", "PACKAGING", "OTHER"] },
+        "description": { "type": "string", "maxLength": 300 },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "maxLength": 20 },
+        "dataClass": { "type": "string", "enum": ["VERIFIED", "ESTIMATED", "INCOMPLETE"] },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "category", "description", "amount", "date", "dataClass"]
+    },
+    "BookkeepingEntry": {
+      "title": "BookkeepingEntry",
+      "description": "Immutable double-entry-style traceable revenue/expense/loss ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "dedupeKey": { "type": "string", "maxLength": 120 },
+        "entryType": { "type": "string", "enum": ["REVENUE", "COGS_PURCHASE", "WASTE_LOSS", "OPERATING_EXPENSE"] },
+        "category": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 300 },
+        "amount": { "type": "number" },
+        "sourceType": { "type": "string", "maxLength": 40 },
+        "sourceId": { "type": "string", "maxLength": 80 },
+        "dataClass": { "type": "string", "enum": ["VERIFIED", "ESTIMATED", "INCOMPLETE"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "dedupeKey", "entryType", "category", "description", "amount", "sourceType", "sourceId", "dataClass", "date"]
+    },
+    "AiTask": {
+      "title": "AiTask",
+      "description": "Structured AI Business Agent execution record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "taskType": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["COMPLETED", "AWAITING_APPROVAL", "APPROVED", "REJECTED", "FAILED"] },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "requiresApproval": { "type": "boolean" },
+        "requestedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "taskType", "title", "status", "summary", "requiresApproval", "createdAt"]
+    },
+    "AiApproval": {
+      "title": "AiApproval",
+      "description": "Human-in-the-loop approval request for AI agent proposals.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "taskId": { "type": "string", "maxLength": 64 },
+        "proposalType": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 140 },
+        "rationale": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "taskId", "proposalType", "title", "rationale", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only operational and security audit log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["ADMIN", "CUSTOMER", "SYSTEM", "AI_AGENT"] },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "actorId", "actorRole", "action", "entityType", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": { "schema": { "$ref": "#/entities/Profile" }, "description": "Private user profiles isolated by owner or admin." },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Server/bootstrap-managed admin UID registry." },
+    "/menu_categories/{categoryId}": { "schema": { "$ref": "#/entities/MenuCategory" }, "description": "Public menu categories." },
+    "/menu_items/{itemId}": { "schema": { "$ref": "#/entities/MenuItem" }, "description": "Public menu catalog." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Orders scoped to owner customer or admin." },
+    "/orders/{orderId}/items/{itemId}": { "schema": { "$ref": "#/entities/OrderItem" }, "description": "Order line items gated by parent order." },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Payment verification records." },
+    "/reservations/{reservationId}": { "schema": { "$ref": "#/entities/Reservation" }, "description": "Table reservations." },
+    "/restaurant_tables/{tableId}": { "schema": { "$ref": "#/entities/RestaurantTable" }, "description": "Floor-plan table nodes." },
+    "/table_layouts/{layoutId}": { "schema": { "$ref": "#/entities/TableLayout" }, "description": "Saved floor-plan layouts." },
+    "/ingredients/{ingredientId}": { "schema": { "$ref": "#/entities/Ingredient" }, "description": "Kitchen inventory ingredients." },
+    "/recipes/{recipeId}": { "schema": { "$ref": "#/entities/Recipe" }, "description": "Menu-to-ingredient recipes." },
+    "/inventory_movements/{movementId}": { "schema": { "$ref": "#/entities/InventoryMovement" }, "description": "Stock movement history." },
+    "/damaged_goods/{damageId}": { "schema": { "$ref": "#/entities/DamagedGood" }, "description": "Damaged and expired ingredient logs." },
+    "/expenses/{expenseId}": { "schema": { "$ref": "#/entities/Expense" }, "description": "Operational and purchase expenses." },
+    "/bookkeeping/{entryId}": { "schema": { "$ref": "#/entities/BookkeepingEntry" }, "description": "Traceable immutable ledger entries." },
+    "/ai_tasks/{taskId}": { "schema": { "$ref": "#/entities/AiTask" }, "description": "AI agent task history." },
+    "/ai_approvals/{approvalId}": { "schema": { "$ref": "#/entities/AiApproval" }, "description": "Pending and reviewed AI action approvals." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only audit trail." }
+  }
+}
